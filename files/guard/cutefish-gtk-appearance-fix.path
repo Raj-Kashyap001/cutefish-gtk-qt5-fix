@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch Cutefish's GTK appearance settings
+
+[Path]
+PathChanged=%h/.config/cutefish/services.conf
+PathChanged=%h/.config/glib-2.0/settings/keyfile
+PathChanged=%h/.config/gtk-3.0/settings.ini
+PathChanged=%h/.config/gtk-4.0/settings.ini
+Unit=cutefish-gtk-appearance-fix.service
+
+[Install]
+WantedBy=default.target

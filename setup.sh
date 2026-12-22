@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Cutefish GTK + Qt 5 theming fix installer.
+#
+# What this sets up (see README.md for details):
+#   * GTK apps: Adwaita theme, dark while Cutefish is in dark mode.
+#   * GTK apps: MacTahoe-dark icons (downloaded from GitHub).
+#   * GTK apps: Cutefish-matched dark palette + macOS traffic-light buttons.
+#   * Qt 5 apps: cutefish platform-theme shim (delegates to the GTK3 theme,
+#     live light/dark switching).  Qt 6 and the Cutefish shell are untouched.
+#
+# Safe to re-run.  Environment knobs:
+#   FORCE_ICONS=1   re-download/reinstall MacTahoe icons even if present
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FILES="$ROOT/files"
+ICON_REPO="vinceliuice/MacTahoe-icon-theme"
+ICON_TAG_FALLBACK="2026-09-10"
+
+log() { printf '\n==> %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+command -v tar >/dev/null || die "tar not found"
+
+# Per-user files go under $HOME, so running the whole script as root would
+# install into /root.  Run it as your normal user (it sudoes where needed).
+if [ "$(id -u)" -eq 0 ] && [ -z "${ALLOW_ROOT:-}" ]; then
+    die "run as your normal user, not root (or set ALLOW_ROOT=1 to override)"
+fi
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+    command -v sudo >/dev/null || die "sudo not found and not running as root"
+    SUDO="sudo"
+fi
+
+# --------------------------------------------------------------------------
+# 1. Packages: the GTK3 platform theme plugin for Qt 5 (the shim delegates
+#    to it).  The GTK theme itself is the built-in Adwaita, nothing to fetch.
+# --------------------------------------------------------------------------
+if command -v apt-get >/dev/null && ! dpkg -s qt5-gtk-platformtheme >/dev/null 2>&1; then
+    log "Installing qt5-gtk-platformtheme"
+    $SUDO apt-get update -qq || warn "apt-get update failed; continuing"
+    $SUDO apt-get install -y -qq --no-install-recommends \
+        qt5-gtk-platformtheme curl ca-certificates \
+        || warn "package install failed; the Qt 5 shim needs qt5-gtk-platformtheme at runtime"
+fi
+
+# --------------------------------------------------------------------------
+# 2. MacTahoe icons from GitHub (latest release tarball -> upstream installer)
+# --------------------------------------------------------------------------
+ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+if [ -d "$ICON_DIR/MacTahoe-dark" ] && [ -z "${FORCE_ICONS:-}" ]; then
+    log "MacTahoe icons already present in $ICON_DIR, skipping download (FORCE_ICONS=1 to reinstall)"
+else
+    log "Downloading MacTahoe icon theme from GitHub ($ICON_REPO)"
+    command -v curl >/dev/null || command -v wget >/dev/null \
+        || die "need curl or wget to download the icon theme"
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+
+    TAG=""
+    if command -v curl >/dev/null; then
+        TAG="$(curl -fsSL "https://api.github.com/repos/${ICON_REPO}/releases/latest" 2>/dev/null \
+            | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)" || true
+    fi
+    [ -n "$TAG" ] || TAG="$ICON_TAG_FALLBACK"
+    URL="https://github.com/${ICON_REPO}/archive/refs/tags/${TAG}.tar.gz"
+    log "Fetching $URL"
+    if command -v curl >/dev/null; then
+        curl -fL --retry 3 -o "$TMP/repo.tar.gz" "$URL"
+    else
+        wget -O "$TMP/repo.tar.gz" "$URL"
+    fi
+    tar -xzf "$TMP/repo.tar.gz" -C "$TMP"
+    SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+    [ -n "$SRC" ] && [ -f "$SRC/install.sh" ] \
+        || die "upstream install.sh not found in downloaded archive"
+    bash "$SRC/install.sh" -t default
+    [ -d "$ICON_DIR/MacTahoe-dark" ] \
+        || die "MacTahoe-dark was not installed to $ICON_DIR"
+    log "MacTahoe icons installed to $ICON_DIR"
+fi
+
+# --------------------------------------------------------------------------
+# 3. Appearance guard: stops Cutefish from resetting GTK to a light theme /
+#    Cutefish icons.  Follows Cutefish's own DarkMode setting.
+# --------------------------------------------------------------------------
+log "Installing appearance guard"
+install -Dm755 "$FILES/guard/cutefish-gtk-appearance-fix" \
+    "$HOME/.local/bin/cutefish-gtk-appearance-fix"
+install -Dm644 "$FILES/guard/cutefish-gtk-appearance-fix.service" \
+    "$HOME/.config/systemd/user/cutefish-gtk-appearance-fix.service"
+install -Dm644 "$FILES/guard/cutefish-gtk-appearance-fix.path" \
+    "$HOME/.config/systemd/user/cutefish-gtk-appearance-fix.path"
+systemctl --user daemon-reload
+systemctl --user enable --now cutefish-gtk-appearance-fix.path
+systemctl --user start cutefish-gtk-appearance-fix.service || true
+
+# --------------------------------------------------------------------------
+# 4. GTK CSS overrides: Cutefish-matched palette + traffic-light buttons.
+# --------------------------------------------------------------------------
+log "Installing GTK CSS overrides"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+for v in 3.0 4.0; do
+    dir="$HOME/.config/gtk-$v"
+    mkdir -p "$dir"
+    install -m644 "$FILES/gtk-$v/cutefish-dark.css" "$dir/cutefish-dark.css"
+
+    css="$dir/gtk.css"
+    [ -f "$css" ] || : > "$css"
+    import_line="@import url(\"file://$dir/cutefish-dark.css\");"
+    if ! grep -qxF "$import_line" "$css"; then
+        [ -s "$css" ] && cp -a "$css" "$css.bak-$STAMP" || true
+        [ -f "$dir/settings.ini" ] && cp -a "$dir/settings.ini" "$dir/settings.ini.bak-$STAMP" || true
+        # Keep Cutefish's own window-decoration tweaks if it ships any.
+        syscss="/usr/share/cutefish-services/gtk/gtk-$v.css"
+        if [ -f "$syscss" ] && ! grep -qF "$syscss" "$css"; then
+            printf '@import url("file://%s");\n' "$syscss" >> "$css"
+        fi
+        printf '%s\n' "$import_line" >> "$css"
+        log "Updated $css"
+    fi
+done
+
+# --------------------------------------------------------------------------
+# 5. Apply GTK settings for the current Cutefish light/dark state.
+# --------------------------------------------------------------------------
+log "Applying GTK settings (Adwaita, MacTahoe-dark icons)"
+"$HOME/.local/bin/cutefish-gtk-appearance-fix"
+
+# --------------------------------------------------------------------------
+# 6. Qt 5 platform-theme shim (Qt 6 plugin dir is a different path and is
+#    deliberately not touched).
+# --------------------------------------------------------------------------
+log "Installing Qt 5 platform-theme shim"
+PLUGIN_DIR=""
+for d in /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes \
+         /usr/lib/qt5/plugins/platformthemes; do
+    [ -d "$d" ] && { PLUGIN_DIR="$d"; break; }
+done
+if [ -z "$PLUGIN_DIR" ]; then
+    found="$(find /usr -name libqgtk3.so -print -quit 2>/dev/null || true)"
+    [ -n "$found" ] && PLUGIN_DIR="$(dirname "$found")"
+fi
+if [ -n "$PLUGIN_DIR" ] && [ -d "$PLUGIN_DIR" ]; then
+    $SUDO install -m644 "$FILES/qt5-plugin/libcutefishplatformtheme.so" \
+        "$PLUGIN_DIR/libcutefishplatformtheme.so"
+    log "Installed $PLUGIN_DIR/libcutefishplatformtheme.so"
+else
+    warn "Qt 5 platform-theme directory not found (is qtbase5 / qt5-gtk-platformtheme installed?); skipping Qt 5 shim"
+fi
+
+# --------------------------------------------------------------------------
+log "Done"
+printf 'GTK settings: %s\n' "$(grep -hE 'gtk-theme-name|gtk-icon-theme-name|prefer-dark' \
+    "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null | tr '\n' ' ')"
+cat <<'EOF'
+
+Reopen GTK and Qt 5 apps to pick up the changes.
+The Cutefish shell and Qt 6 apps are unchanged (Cutefish icons).
+Toggle dark mode in Cutefish Settings: GTK, Qt 6 and Qt 5 all follow live.
+EOF

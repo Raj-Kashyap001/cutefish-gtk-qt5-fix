@@ -1,0 +1,80 @@
+# Cutefish GTK + Qt 5 theming fix
+
+Makes GTK apps and Qt 5 apps follow Cutefish’s light/dark mode, with
+MacTahoe-dark icons for GTK/Qt 5. The Cutefish shell and Qt 6 apps are
+not changed (they keep Cutefish icons).
+
+## Install
+
+```sh
+tar xzf cutefish-gtk-qt5-fix.tar.gz
+cd cutefish-gtk-qt5-fix
+./setup.sh            # asks for sudo once (apt + Qt 5 plugin dir)
+FORCE_ICONS=1 ./setup.sh   # optional: re-download icons
+```
+
+Re-running `setup.sh` is safe. GTK/Qt 5 apps that are already running
+need to be reopened once to pick up the theme.
+
+## What it does
+
+1. **Icons (GitHub):** downloads the latest
+   [`vinceliuice/MacTahoe-icon-theme`](https://github.com/vinceliuice/MacTahoe-icon-theme)
+   release tarball and installs `MacTahoe`, `MacTahoe-light` and
+   `MacTahoe-dark` to `~/.local/share/icons` via the upstream installer.
+   Skipped if `MacTahoe-dark` is already present.
+2. **GTK theme:** uses the built-in Adwaita theme (there is no file to
+   download). The bug being fixed: Cutefish set the GTK theme name to
+   `Adwaita-dark`, which does not exist as a GTK 3 theme, so GTK apps
+   fell back to light. Correct setup is `Adwaita` +
+   `gtk-application-prefer-dark-theme` following Cutefish’s DarkMode.
+3. **Guard:** `~/.local/bin/cutefish-gtk-appearance-fix` (+ a systemd
+   user path unit) re-applies the GTK settings whenever Cutefish tries
+   to reset them, and follows light/dark toggles.
+4. **GTK CSS:** `~/.config/gtk-{3,4}.0/cutefish-dark.css` — dark palette
+   matched to Cutefish (`#2c2c2d` windows, `#2b8ada` accent) plus
+   macOS-style traffic-light window buttons (13 px, glyph on hover).
+5. **Qt 5 shim:** Cutefish ships a Qt 6 platform theme only, so Qt 5
+   ignored `QT_QPA_PLATFORMTHEME=cutefish` and stayed light Fusion.
+   `files/qt5-plugin/libcutefishplatformtheme.so` advertises the
+   `cutefish` key to Qt 5, delegates fonts/icons to the GTK3 theme
+   (`qt5-gtk-platformtheme` package, installed by `setup.sh`), supplies
+   the palette itself, and updates live on light/dark toggles.
+
+## Optional demo
+
+`files/demo/qt_demo.py` shows Qt 5 vs Qt 6 theming side by side
+(needs `python3-pyqt5` / `python3-pyqt6`, not installed by setup):
+
+```sh
+python3 files/demo/qt_demo.py 6
+python3 files/demo/qt_demo.py 5   # with python3-pyqt5 installed
+```
+
+## Rebuilding the Qt 5 shim
+
+Source: `files/qt5-plugin/cutefishplugin.cpp`. On Debian/Ubuntu:
+
+```sh
+sudo apt install qtbase5-dev qtbase5-private-dev qtbase5-dev-tools g++
+DEV=/usr/include/x86_64-linux-gnu/qt5
+moc -I$DEV -I$DEV/QtCore -I$DEV/QtGui -I$DEV/QtGui/5.15.15 \
+    -I$DEV/QtGui/5.15.15/QtGui -I$DEV/QtCore/5.15.15 \
+    -I$DEV/QtCore/5.15.15/QtCore cutefishplugin.cpp -o moc_cutefishplugin.cpp
+g++ -std=c++17 -fPIC -shared -O2 -I$DEV -I$DEV/QtCore -I$DEV/QtGui \
+    -I$DEV/QtGui/5.15.15 -I$DEV/QtGui/5.15.15/QtGui \
+    -I$DEV/QtCore/5.15.15 -I$DEV/QtCore/5.15.15/QtCore \
+    cutefishplugin.cpp -o libcutefishplatformtheme.so \
+    -l:libQt5Gui.so.5 -l:libQt5Core.so.5 -l:libgtk-3.so.0 -l:libgobject-2.0.so.0
+sudo install -m644 libcutefishplatformtheme.so \
+    /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes/
+```
+
+## Undo
+
+```sh
+systemctl --user disable --now cutefish-gtk-appearance-fix.path
+sudo rm /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes/libcutefishplatformtheme.so
+# restore ~/.config/gtk-3.0/gtk.css[.bak-*] and settings.ini[.bak-*]
+# optionally: rm -rf ~/.local/share/icons/MacTahoe*
+```

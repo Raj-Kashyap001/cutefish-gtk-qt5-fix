@@ -1,0 +1,159 @@
+/* Cutefish-matched dark palette for GTK apps.
+ * Based on the Cutefish file manager's dark colors (#2c2c2d / #1c1c1c). */
+
+/* GTK3 / GTK4 Adwaita names */
+@define-color theme_fg_color #ffffff;
+@define-color theme_text_color #ffffff;
+@define-color theme_bg_color #2c2c2d;
+@define-color theme_base_color #2c2c2d;
+@define-color theme_selected_bg_color #2b8ada;
+@define-color theme_selected_fg_color #ffffff;
+@define-color insensitive_bg_color #29292a;
+@define-color insensitive_fg_color #8f8f91;
+@define-color insensitive_base_color #2c2c2d;
+@define-color theme_unfocused_fg_color #8f8f91;
+@define-color theme_unfocused_text_color #ffffff;
+@define-color theme_unfocused_bg_color #2c2c2d;
+@define-color theme_unfocused_base_color #2c2c2d;
+@define-color theme_unfocused_selected_bg_color #2b8ada;
+@define-color theme_unfocused_selected_fg_color #ffffff;
+@define-color unfocused_insensitive_color #6f6f71;
+@define-color borders #3a3a3b;
+@define-color unfocused_borders #333334;
+@define-color content_view_bg #2c2c2d;
+@define-color text_view_bg #2c2c2d;
+@define-color warning_color #f4b63f;
+@define-color error_color #ee5a6a;
+@define-color success_color #3cc68a;
+@define-color wm_title #ffffff;
+@define-color wm_unfocused_title #8f8f91;
+@define-color wm_highlight #ffffff;
+@define-color wm_borders_edge #3a3a3b;
+@define-color wm_bg_a #2c2c2d;
+@define-color wm_bg_b #2c2c2d;
+@define-color wm_shadow alpha(#000000, 0.35);
+@define-color wm_border alpha(#000000, 0.35);
+@define-color wm_button_hover_color_a #343435;
+@define-color wm_button_hover_color_b #2c2c2d;
+@define-color wm_button_active_color_a #2b8ada;
+@define-color wm_button_active_color_b #2b8ada;
+@define-color wm_button_active_color_c #2b8ada;
+
+/* libadwaita / newer GTK4 names */
+@define-color accent_bg_color #2b8ada;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #4a9eea;
+@define-color window_bg_color #2c2c2d;
+@define-color window_fg_color #ffffff;
+@define-color view_bg_color #2c2c2d;
+@define-color view_fg_color #ffffff;
+@define-color headerbar_bg_color #2c2c2d;
+@define-color headerbar_fg_color #ffffff;
+@define-color headerbar_border_color #3a3a3b;
+@define-color headerbar_backdrop_color #29292a;
+@define-color headerbar_shade_color alpha(#000000, 0.25);
+@define-color sidebar_bg_color #2c2c2d;
+@define-color sidebar_fg_color #ffffff;
+@define-color sidebar_backdrop_color #29292a;
+@define-color sidebar_shade_color alpha(#000000, 0.25);
+@define-color card_bg_color #343435;
+@define-color card_fg_color #ffffff;
+@define-color card_shade_color alpha(#000000, 0.25);
+@define-color popover_bg_color #343435;
+@define-color popover_fg_color #ffffff;
+@define-color dialog_bg_color #2c2c2d;
+@define-color dialog_fg_color #ffffff;
+@define-color shade_color alpha(#000000, 0.25);
+@define-color scrollbar_outline_color alpha(#ffffff, 0.12);
+@define-color destructive_bg_color #ee5a6a;
+@define-color destructive_fg_color #ffffff;
+@define-color warning_bg_color #f4b63f;
+@define-color warning_fg_color #1c1c1c;
+@define-color success_bg_color #3cc68a;
+@define-color success_fg_color #1c1c1c;
+
+/* macOS-style traffic-light window controls for CSD GTK windows. */
+headerbar windowcontrols > button {
+    min-width: 13px;
+    min-height: 13px;
+    padding: 0;
+    margin: 0 4px;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    background-image: none;
+    background-color: #4a4a4c;
+    color: transparent;
+    transition: none;
+}
+
+headerbar windowcontrols > button > image {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: -2px;
+    background: none;
+    -gtk-icon-size: 8px;
+    transition: none;
+}
+
+headerbar windowcontrols > button.close {
+    background-color: #ff5f57;
+}
+
+headerbar windowcontrols > button.minimize {
+    background-color: #febc2e;
+}
+
+headerbar windowcontrols > button.maximize {
+    background-color: #28c840;
+}
+
+headerbar windowcontrols > button.close:hover {
+    background-color: #ff6b63;
+}
+
+headerbar windowcontrols > button.minimize:hover {
+    background-color: #ffc94a;
+}
+
+headerbar windowcontrols > button.maximize:hover {
+    background-color: #3ddb55;
+}
+
+/* Pin geometry in every interactive state so hovering cannot resize or shift them. */
+headerbar windowcontrols > button:hover,
+headerbar windowcontrols > button:active,
+headerbar windowcontrols > button:checked,
+headerbar windowcontrols > button:focus {
+    min-width: 13px;
+    min-height: 13px;
+    padding: 0;
+    margin: 0 4px;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    outline: none;
+    background-image: none;
+    color: rgba(0, 0, 0, 0.72);
+    transition: none;
+}
+
+headerbar windowcontrols > button:hover > image,
+headerbar windowcontrols > button:active > image,
+headerbar windowcontrols > button:checked > image,
+headerbar windowcontrols > button:focus > image {
+    min-width: 0;
+    min-height: 0;
+    margin: -2px;
+    padding: 0;
+    color: rgba(0, 0, 0, 0.72);
+    -gtk-icon-size: 8px;
+    transition: none;
+}
+
+headerbar:backdrop windowcontrols > button.close,
+headerbar:backdrop windowcontrols > button.minimize,
+headerbar:backdrop windowcontrols > button.maximize {
+    background-color: #4a4a4c;
+}

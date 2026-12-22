@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep GTK apps on Adwaita dark with MacTahoe-dark icons
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/cutefish-gtk-appearance-fix

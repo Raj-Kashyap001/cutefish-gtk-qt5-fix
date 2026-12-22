@@ -1,0 +1,69 @@
+#!/bin/sh
+# Keep GTK apps on Adwaita (dark while Cutefish is in dark mode) and give
+# GTK apps the MacTahoe-dark icon theme.  Cutefish's own shell/Qt apps keep
+# using the icon theme from ~/.config/cutefish/services.conf.
+set -u
+
+# This machine stores GSettings in the GLib keyfile backend.
+export GSETTINGS_BACKEND=keyfile
+
+IFACE=org.gnome.desktop.interface
+
+# Cutefish's own dark-mode setting is the source of truth for the desktop.
+dark=true
+if [ -r "$HOME/.config/cutefish/services.conf" ]; then
+    value=$(sed -n 's/^DarkMode=//p' "$HOME/.config/cutefish/services.conf" | tail -n 1)
+    case "$value" in
+        true|false) dark=$value ;;
+    esac
+fi
+
+# Read the three GSettings values in one pass over the keyfile backend
+# file instead of spawning gsettings on every run (this script runs
+# twice per toggle: once for Cutefish's write, once for its own).
+# gsettings itself is only spawned when a value actually needs changing.
+kf="${XDG_CONFIG_HOME:-$HOME/.config}/glib-2.0/settings/keyfile"
+cur_theme=; cur_icon=; cur_scheme=
+if [ -r "$kf" ]; then
+    vals=$(awk -F"'" '/^gtk-theme=/{t=$2} /^icon-theme=/{i=$2} /^color-scheme=/{s=$2} END{printf "%s\t%s\t%s", t, i, s}' "$kf")
+    cur_theme=${vals%%	*}; rest=${vals#*	}; cur_icon=${rest%%	*}; cur_scheme=${rest#*	}
+fi
+
+# GTK3 does not have an "Adwaita-dark" theme; Adwaita selects its dark
+# variant through prefer-dark / the color scheme.
+want_scheme=prefer-dark
+[ "$dark" = true ] || want_scheme=default
+[ "$cur_theme" = Adwaita ] || gsettings set "$IFACE" gtk-theme Adwaita
+[ "$cur_scheme" = "$want_scheme" ] || gsettings set "$IFACE" color-scheme "$want_scheme"
+
+# GTK-only icon theme.  The Cutefish shell does not use this GSettings key.
+[ "$cur_icon" = MacTahoe-dark ] || gsettings set "$IFACE" icon-theme MacTahoe-dark
+
+set_ini() {
+    file=$1 key=$2 value=$3
+
+    [ -f "$file" ] || printf '[Settings]\n' > "$file"
+
+    if ! grep -q '^\[Settings\]' "$file"; then
+        { printf '[Settings]\n'; cat "$file"; } > "$file.tmp" && mv "$file.tmp" "$file"
+    fi
+
+    grep -qx "$key=$value" "$file" && return
+
+    if grep -q "^$key=" "$file"; then
+        sed -i "s|^$key=.*|$key=$value|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+mkdir -p "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"
+for file in "$HOME/.config/gtk-3.0/settings.ini" "$HOME/.config/gtk-4.0/settings.ini"; do
+    set_ini "$file" gtk-theme-name Adwaita
+    set_ini "$file" gtk-icon-theme-name MacTahoe-dark
+    if [ "$dark" = true ]; then
+        set_ini "$file" gtk-application-prefer-dark-theme true
+    else
+        set_ini "$file" gtk-application-prefer-dark-theme false
+    fi
+done
