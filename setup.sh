@@ -203,12 +203,44 @@ else
 fi
 
 # --------------------------------------------------------------------------
+# 7. Real macOS Launchpad icon for the dock's Launchpad button.
+#    The shell loads cutefish-compositor/shell/launchpad.svg at startup
+#    (the rocket icon), so replace that file (keeping a backup of the
+#    original); also install it under the theme names other toolkits use.
+#    A session restart (log out/in) is needed for the dock to pick it up.
+# --------------------------------------------------------------------------
+log "Installing macOS Launchpad icon"
+for variant in MacTahoe MacTahoe-light MacTahoe-dark; do
+    dest="$ICON_DIR/$variant/apps/scalable"
+    [ -d "$ICON_DIR/$variant" ] || continue
+    mkdir -p "$dest"
+    cp "$FILES/icons/launchpad-real.svg" "$dest/cutefish-launchpad.svg"
+    cp "$FILES/icons/launchpad-real.svg" "$dest/launchpad.svg"
+    cp "$FILES/icons/launchpad-main.png" "$dest/cutefish-launchpad.png"
+    cp "$FILES/icons/launchpad-main.png" "$dest/launchpad.png"
+    command -v gtk-update-icon-cache >/dev/null \
+        && gtk-update-icon-cache -q "$ICON_DIR/$variant" || true
+done
+mkdir -p "$HOME/.local/share/cutefish-compositor/shell"
+cp "$FILES/icons/launchpad-real.svg" \
+    "$HOME/.local/share/cutefish-compositor/shell/launchpad.svg"
+SHELL_LAUNCHPAD=/usr/share/cutefish-compositor/shell/launchpad.svg
+if [ -f "$SHELL_LAUNCHPAD" ]; then
+    if [ ! -f "$SHELL_LAUNCHPAD.bak-cutefish-fix" ]; then
+        $SUDO cp -a "$SHELL_LAUNCHPAD" "$SHELL_LAUNCHPAD.bak-cutefish-fix"
+    fi
+    $SUDO install -m644 "$FILES/icons/launchpad-real.svg" "$SHELL_LAUNCHPAD"
+    log "Replaced $SHELL_LAUNCHPAD (original backed up alongside)"
+fi
+
+# --------------------------------------------------------------------------
 log "Done"
 printf 'GTK settings: %s\n' "$(grep -hE 'gtk-theme-name|gtk-icon-theme-name|prefer-dark' \
     "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null | tr '\n' ' ')"
 cat <<'EOF'
 
 Reopen GTK and Qt 5 apps to pick up the changes.
+Restart your Cutefish session (log out/in) for the dock Launchpad icon to refresh.
 The Cutefish shell, Qt 6 apps and window buttons also use MacTahoe
 (light/dark variant follows the mode, set by the appearance guard).
 Toggle dark mode in Cutefish Settings: GTK, Qt 6 and Qt 5 all follow live.

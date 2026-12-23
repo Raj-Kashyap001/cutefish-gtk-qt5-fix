@@ -40,7 +40,14 @@ need to be reopened once to pick up the theme.
 4. **GTK CSS:** `~/.config/gtk-{3,4}.0/cutefish-dark.css` — dark palette
    matched to Cutefish (`#2c2c2d` windows, `#2b8ada` accent) plus
    macOS-style traffic-light window buttons (13 px, glyph on hover).
-5. **Qt 5 shim:** Cutefish ships a Qt 6 platform theme only, so Qt 5
+5. **Launchpad icon:** the dock’s Launchpad button (Cutefish’s rocket)
+   is replaced with the classic macOS Launchpad icon (dark plate with a
+   colorful 3×3 grid; artwork via macosicons.com). It is installed as
+   `cutefish-launchpad`/`launchpad` theme icons and over the shell’s
+   bundled `cutefish-compositor/shell/launchpad.svg` (original kept as
+   `launchpad.svg.bak-cutefish-fix`). Log out/in once so the shell,
+   which loads that file at startup, picks it up.
+6. **Qt 5 shim:** Cutefish ships a Qt 6 platform theme only, so Qt 5
    ignored `QT_QPA_PLATFORMTHEME=cutefish` and stayed light Fusion.
    `files/qt5-plugin/libcutefishplatformtheme.so` advertises the
    `cutefish` key to Qt 5, delegates fonts/icons to the GTK3 theme
@@ -82,6 +89,7 @@ sudo install -m644 libcutefishplatformtheme.so \
 systemctl --user disable --now cutefish-gtk-appearance-fix.path
 gdbus call --session --dest org.cutefish.Services --object-path /org/cutefish/Services/Appearance --method org.cutefish.Services.Appearance.setIconTheme Cutefish
 sudo rm /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes/libcutefishplatformtheme.so
+sudo mv /usr/share/cutefish-compositor/shell/launchpad.svg.bak-cutefish-fix /usr/share/cutefish-compositor/shell/launchpad.svg
 # restore ~/.config/gtk-3.0/gtk.css[.bak-*] and settings.ini[.bak-*]
 # optionally: rm -rf ~/.local/share/icons/MacTahoe*
 ```
