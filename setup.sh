@@ -3,10 +3,15 @@
 #
 # What this sets up (see README.md for details):
 #   * GTK apps: Adwaita theme, dark while Cutefish is in dark mode.
-#   * GTK apps: MacTahoe-dark icons (downloaded from GitHub).
+#   * MacTahoe icons (light/dark variants, downloaded from GitHub) for
+#     GTK apps, Qt apps and the Cutefish shell.
 #   * GTK apps: Cutefish-matched dark palette + macOS traffic-light buttons.
 #   * Qt 5 apps: cutefish platform-theme shim (delegates to the GTK3 theme,
-#     live light/dark switching).  Qt 6 and the Cutefish shell are untouched.
+#     live light/dark switching).
+#   * Dock Launchpad button: real macOS Launchpad icon (original backed up).
+#
+# Undo everything with ./setup.sh --restore
+# (or just the dock Launchpad icon with ./setup.sh --restore-launchpad).
 #
 # Safe to re-run.  Environment knobs:
 #   FORCE_ICONS=1   re-download/reinstall MacTahoe icons even if present
@@ -33,6 +38,93 @@ SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
     command -v sudo >/dev/null || die "sudo not found and not running as root"
     SUDO="sudo"
+fi
+
+# Optional restore modes, then exit:
+#   --restore-launchpad  only the dock Launchpad icon (from its backup)
+#   --restore            undo everything this script installed
+RESTORE_MODE=none
+for arg in "$@"; do
+    case "$arg" in
+        --restore-launchpad) RESTORE_MODE=launchpad ;;
+        --restore) RESTORE_MODE=full ;;
+        -h|--help)
+            printf 'Usage: %s [--restore|--restore-launchpad]\n' "$0"
+            exit 0
+            ;;
+        *) die "unknown argument: $arg (try --restore)" ;;
+    esac
+done
+
+restore_launchpad() {
+    SHELL_LAUNCHPAD=/usr/share/cutefish-compositor/shell/launchpad.svg
+    if [ -f "$SHELL_LAUNCHPAD.bak-cutefish-fix" ]; then
+        $SUDO mv "$SHELL_LAUNCHPAD.bak-cutefish-fix" "$SHELL_LAUNCHPAD"
+        rm -f "$HOME/.local/share/cutefish-compositor/shell/launchpad.svg"
+        log "Restored original Launchpad icon (restart your session to see it)"
+    else
+        warn "No Launchpad backup at $SHELL_LAUNCHPAD.bak-cutefish-fix; nothing to restore"
+    fi
+}
+
+if [ "$RESTORE_MODE" != none ]; then
+    if [ "$RESTORE_MODE" = full ]; then
+        log "Restoring everything this setup installed"
+
+        # Stop the guard first so it cannot re-apply settings while restoring.
+        systemctl --user disable --now cutefish-gtk-appearance-fix.path >/dev/null 2>&1 || true
+        rm -f "$HOME/.config/systemd/user/cutefish-gtk-appearance-fix.path" \
+              "$HOME/.config/systemd/user/cutefish-gtk-appearance-fix.service" \
+              "$HOME/.local/bin/cutefish-gtk-appearance-fix"
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        log "Appearance guard removed"
+
+        restore_launchpad
+
+        # Qt 5 shim plugin
+        for d in /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes \
+                 /usr/lib/qt5/plugins/platformthemes; do
+            [ -f "$d/libcutefishplatformtheme.so" ] && $SUDO rm -f "$d/libcutefishplatformtheme.so"
+        done
+        log "Qt 5 shim removed"
+
+        # GTK CSS + settings: latest backup back into place, else remove
+        # the files this setup created.
+        for v in 3.0 4.0; do
+            dir="$HOME/.config/gtk-$v"
+            for f in gtk.css settings.ini; do
+                bak="$(ls -t "$dir/$f".bak-* 2>/dev/null | head -n 1 || true)"
+                if [ -n "$bak" ] && [ -f "$bak" ]; then
+                    mv "$bak" "$dir/$f"
+                    log "Restored $dir/$f from $bak"
+                else
+                    rm -f "$dir/$f"
+                fi
+            done
+            rm -f "$dir/cutefish-dark.css"
+        done
+
+        # Shell/Qt 6 icon theme back to Cutefish, then schema defaults.
+        gdbus call --session --dest org.cutefish.Services \
+            --object-path /org/cutefish/Services/Appearance \
+            --method org.cutefish.Services.Appearance.setIconTheme \
+            Cutefish >/dev/null 2>&1 || true
+        export GSETTINGS_BACKEND=keyfile
+        gsettings reset org.gnome.desktop.interface gtk-theme >/dev/null 2>&1 || true
+        gsettings reset org.gnome.desktop.interface icon-theme >/dev/null 2>&1 || true
+        gsettings reset org.gnome.desktop.interface color-scheme >/dev/null 2>&1 || true
+        log "Icon theme and GTK settings reset (Cutefish services re-applies its own defaults on next login/appearance change)"
+
+        # MacTahoe icons downloaded by this setup
+        for variant in MacTahoe MacTahoe-light MacTahoe-dark; do
+            rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/icons/$variant"
+        done
+        log "MacTahoe icon themes removed"
+    else
+        restore_launchpad
+    fi
+    log "Restore complete"
+    exit 0
 fi
 
 # --------------------------------------------------------------------------

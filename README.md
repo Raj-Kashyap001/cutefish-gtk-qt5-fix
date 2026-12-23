@@ -86,10 +86,7 @@ sudo install -m644 libcutefishplatformtheme.so \
 ## Undo
 
 ```sh
-systemctl --user disable --now cutefish-gtk-appearance-fix.path
-gdbus call --session --dest org.cutefish.Services --object-path /org/cutefish/Services/Appearance --method org.cutefish.Services.Appearance.setIconTheme Cutefish
-sudo rm /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes/libcutefishplatformtheme.so
-sudo mv /usr/share/cutefish-compositor/shell/launchpad.svg.bak-cutefish-fix /usr/share/cutefish-compositor/shell/launchpad.svg
-# restore ~/.config/gtk-3.0/gtk.css[.bak-*] and settings.ini[.bak-*]
-# optionally: rm -rf ~/.local/share/icons/MacTahoe*
+./setup.sh --restore   # undo everything installed by setup.sh
+# or, just the dock Launchpad icon:
+./setup.sh --restore-launchpad
 ```
