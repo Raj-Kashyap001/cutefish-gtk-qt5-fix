@@ -1,8 +1,8 @@
 # Cutefish GTK + Qt 5 theming fix
 
 Makes GTK apps and Qt 5 apps follow Cutefish’s light/dark mode, with
-MacTahoe-dark icons for GTK/Qt 5. The Cutefish shell and Qt 6 apps are
-not changed (they keep Cutefish icons).
+MacTahoe icons for GTK/Qt apps and the Cutefish shell, with the
+light/dark variant following the mode (MacTahoe-light / MacTahoe-dark).
 
 ## Install
 
@@ -22,7 +22,13 @@ need to be reopened once to pick up the theme.
    [`vinceliuice/MacTahoe-icon-theme`](https://github.com/vinceliuice/MacTahoe-icon-theme)
    release tarball and installs `MacTahoe`, `MacTahoe-light` and
    `MacTahoe-dark` to `~/.local/share/icons` via the upstream installer.
-   Skipped if `MacTahoe-dark` is already present.
+   Skipped if `MacTahoe-dark` is already present. Cutefish’s own app
+   icons (clock, overview, preview, …), which MacTahoe does not ship,
+   are copied in from the Cutefish theme, and Cutefish is added as an
+   `Inherits` fallback in each MacTahoe variant. The calendar icon stays
+   dynamic: Cutefish’s dated-icon template is installed into each
+   variant’s `apps/scalable@dated/`, so the dock/launchpad calendar
+   shows today’s weekday and day number.
 2. **GTK theme:** uses the built-in Adwaita theme (there is no file to
    download). The bug being fixed: Cutefish set the GTK theme name to
    `Adwaita-dark`, which does not exist as a GTK 3 theme, so GTK apps
@@ -74,6 +80,7 @@ sudo install -m644 libcutefishplatformtheme.so \
 
 ```sh
 systemctl --user disable --now cutefish-gtk-appearance-fix.path
+gdbus call --session --dest org.cutefish.Services --object-path /org/cutefish/Services/Appearance --method org.cutefish.Services.Appearance.setIconTheme Cutefish
 sudo rm /usr/lib/x86_64-linux-gnu/qt5/plugins/platformthemes/libcutefishplatformtheme.so
 # restore ~/.config/gtk-3.0/gtk.css[.bak-*] and settings.ini[.bak-*]
 # optionally: rm -rf ~/.local/share/icons/MacTahoe*

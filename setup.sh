@@ -84,6 +84,56 @@ else
 fi
 
 # --------------------------------------------------------------------------
+# 2b. Fill in Cutefish's own app icons, which MacTahoe does not ship
+#     (cutefish-clock, cutefish-overview, cutefish-preview, ...).
+# --------------------------------------------------------------------------
+log "Filling missing Cutefish app icons in MacTahoe themes"
+CUTE_ICONS=/usr/share/icons/Cutefish
+if [ -d "$CUTE_ICONS/apps/scalable" ]; then
+    for variant in MacTahoe MacTahoe-light MacTahoe-dark; do
+        [ -d "$ICON_DIR/$variant" ] || continue
+        dest="$ICON_DIR/$variant/apps/scalable"
+        mkdir -p "$dest"
+        for d in /usr/share/applications/cutefish-*.desktop; do
+            [ -f "$d" ] || continue
+            n="$(sed -n 's/^Icon=//p' "$d" | head -n 1)"
+            [ -n "$n" ] || continue
+            case "$n" in /*) continue;; esac
+            if ! find "$ICON_DIR/$variant" -name "$n.*" -print -quit | grep -q .; then
+                if [ -f "$CUTE_ICONS/apps/scalable/$n.svg" ]; then
+                    cp "$CUTE_ICONS/apps/scalable/$n.svg" "$dest/$n.svg"
+                elif [ -f "$CUTE_ICONS/apps/scalable/$n.png" ]; then
+                    cp "$CUTE_ICONS/apps/scalable/$n.png" "$dest/$n.png"
+                fi
+            fi
+        done
+        idx="$ICON_DIR/$variant/index.theme"
+        if [ -f "$idx" ] && ! grep -q 'Cutefish' "$idx"; then
+            sed -i -E 's/^Inherits=(.+)$/Inherits=\1,Cutefish/' "$idx"
+        fi
+        command -v gtk-update-icon-cache >/dev/null \
+            && gtk-update-icon-cache -q "$ICON_DIR/$variant" || true
+    done
+fi
+
+# Dynamic calendar icon: Cutefish's toolkit IconLoader redraws icons found
+# in a sibling "scalable@dated" directory with today's date (weekday + day
+# number), refreshed by a midnight timer.  MacTahoe ships only a static
+# calendar icon, so install Cutefish's dated template (as both calendar
+# and office-calendar) into every MacTahoe variant to keep the dock and
+# launchpad calendar icon dynamic.
+DATED_SRC=/usr/share/icons/Cutefish/apps/scalable@dated/calendar.svg
+if [ -f "$DATED_SRC" ]; then
+    for variant in MacTahoe MacTahoe-light MacTahoe-dark; do
+        [ -d "$ICON_DIR/$variant/apps/scalable" ] || continue
+        dest="$ICON_DIR/$variant/apps/scalable@dated"
+        mkdir -p "$dest"
+        cp "$DATED_SRC" "$dest/calendar.svg"
+        cp "$DATED_SRC" "$dest/office-calendar.svg"
+    done
+fi
+
+# --------------------------------------------------------------------------
 # 3. Appearance guard: stops Cutefish from resetting GTK to a light theme /
 #    Cutefish icons.  Follows Cutefish's own DarkMode setting.
 # --------------------------------------------------------------------------
@@ -159,6 +209,7 @@ printf 'GTK settings: %s\n' "$(grep -hE 'gtk-theme-name|gtk-icon-theme-name|pref
 cat <<'EOF'
 
 Reopen GTK and Qt 5 apps to pick up the changes.
-The Cutefish shell and Qt 6 apps are unchanged (Cutefish icons).
+The Cutefish shell, Qt 6 apps and window buttons also use MacTahoe
+(light/dark variant follows the mode, set by the appearance guard).
 Toggle dark mode in Cutefish Settings: GTK, Qt 6 and Qt 5 all follow live.
 EOF

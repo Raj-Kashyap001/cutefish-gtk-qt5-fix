@@ -1,7 +1,9 @@
 #!/bin/sh
-# Keep GTK apps on Adwaita (dark while Cutefish is in dark mode) and give
-# GTK apps the MacTahoe-dark icon theme.  Cutefish's own shell/Qt apps keep
-# using the icon theme from ~/.config/cutefish/services.conf.
+# Keep GTK apps on Adwaita (dark while Cutefish is in dark mode), and put
+# the MacTahoe icon theme (light/dark variant following the mode) on GTK
+# apps, Qt 5 (via its GTK3-delegating shim) and the Cutefish shell/Qt 6
+# (via the Appearance service's IconTheme setting, which also drives the
+# compositor-drawn window buttons).
 set -u
 
 # This machine stores GSettings in the GLib keyfile backend.
@@ -16,6 +18,21 @@ if [ -r "$HOME/.config/cutefish/services.conf" ]; then
     case "$value" in
         true|false) dark=$value ;;
     esac
+fi
+
+want_icon=MacTahoe-dark
+[ "$dark" = true ] || want_icon=MacTahoe-light
+
+# Shell / Qt 6 / SSD window buttons take their icons from the Appearance
+# service's IconTheme setting.  Keep it on the matching MacTahoe variant.
+# (setIconTheme rewrites services.conf, which re-triggers this guard via
+# the path unit; the equality check makes that second run a no-op.)
+cur_shell_icon=$(sed -n 's/^IconTheme=//p' "$HOME/.config/cutefish/services.conf" 2>/dev/null | tail -n 1)
+if [ "$cur_shell_icon" != "$want_icon" ]; then
+    gdbus call --session --dest org.cutefish.Services \
+        --object-path /org/cutefish/Services/Appearance \
+        --method org.cutefish.Services.Appearance.setIconTheme \
+        "$want_icon" >/dev/null 2>&1 || true
 fi
 
 # Read the three GSettings values in one pass over the keyfile backend
@@ -36,8 +53,8 @@ want_scheme=prefer-dark
 [ "$cur_theme" = Adwaita ] || gsettings set "$IFACE" gtk-theme Adwaita
 [ "$cur_scheme" = "$want_scheme" ] || gsettings set "$IFACE" color-scheme "$want_scheme"
 
-# GTK-only icon theme.  The Cutefish shell does not use this GSettings key.
-[ "$cur_icon" = MacTahoe-dark ] || gsettings set "$IFACE" icon-theme MacTahoe-dark
+# Icon theme for GTK (and Qt 5 via its shim): variant follows the mode.
+[ "$cur_icon" = "$want_icon" ] || gsettings set "$IFACE" icon-theme "$want_icon"
 
 set_ini() {
     file=$1 key=$2 value=$3
@@ -60,7 +77,7 @@ set_ini() {
 mkdir -p "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"
 for file in "$HOME/.config/gtk-3.0/settings.ini" "$HOME/.config/gtk-4.0/settings.ini"; do
     set_ini "$file" gtk-theme-name Adwaita
-    set_ini "$file" gtk-icon-theme-name MacTahoe-dark
+    set_ini "$file" gtk-icon-theme-name "$want_icon"
     if [ "$dark" = true ]; then
         set_ini "$file" gtk-application-prefer-dark-theme true
     else
