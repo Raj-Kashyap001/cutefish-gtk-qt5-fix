@@ -73,6 +73,9 @@
 @define-color success_fg_color #1c1c1c;
 
 /* macOS-style traffic-light window controls for CSD GTK windows. */
+/* GtkWindowControls allocates buttons at full headerbar height, so the
+   button itself stays transparent and the circle is painted on the
+   image child (fixed 13px box, centered by GtkButton). */
 headerbar windowcontrols > button {
     min-width: 13px;
     min-height: 13px;
@@ -82,42 +85,49 @@ headerbar windowcontrols > button {
     border-radius: 999px;
     box-shadow: none;
     background-image: none;
-    background-color: #4a4a4c;
+    background-color: transparent;
     color: transparent;
     transition: none;
+    align-self: center;
+    justify-self: center;
 }
 
 headerbar windowcontrols > button > image {
-    min-width: 0;
-    min-height: 0;
+    min-width: 13px;
+    min-height: 13px;
     padding: 0;
-    margin: -2px;
-    background: none;
+    margin: 0;
+    border-radius: 999px;
+    background-color: #4a4a4c;
+    background-image: none;
     -gtk-icon-size: 8px;
     transition: none;
 }
 
-headerbar windowcontrols > button.close {
+headerbar windowcontrols > button.close > image {
     background-color: #ff5f57;
 }
 
-headerbar windowcontrols > button.minimize {
+headerbar windowcontrols > button.minimize > image {
     background-color: #febc2e;
 }
 
-headerbar windowcontrols > button.maximize {
+headerbar windowcontrols > button.maximize > image {
     background-color: #28c840;
 }
 
-headerbar windowcontrols > button.close:hover {
+headerbar windowcontrols > button.close:hover > image,
+headerbar windowcontrols > button.close:active > image {
     background-color: #ff6b63;
 }
 
-headerbar windowcontrols > button.minimize:hover {
+headerbar windowcontrols > button.minimize:hover > image,
+headerbar windowcontrols > button.minimize:active > image {
     background-color: #ffc94a;
 }
 
-headerbar windowcontrols > button.maximize:hover {
+headerbar windowcontrols > button.maximize:hover > image,
+headerbar windowcontrols > button.maximize:active > image {
     background-color: #3ddb55;
 }
 
@@ -143,17 +153,26 @@ headerbar windowcontrols > button:hover > image,
 headerbar windowcontrols > button:active > image,
 headerbar windowcontrols > button:checked > image,
 headerbar windowcontrols > button:focus > image {
-    min-width: 0;
-    min-height: 0;
-    margin: -2px;
+    min-width: 13px;
+    min-height: 13px;
+    margin: 0;
     padding: 0;
+    border-radius: 999px;
     color: rgba(0, 0, 0, 0.72);
     -gtk-icon-size: 8px;
     transition: none;
 }
 
-headerbar:backdrop windowcontrols > button.close,
-headerbar:backdrop windowcontrols > button.minimize,
-headerbar:backdrop windowcontrols > button.maximize {
+/* Unfocused window: grey buttons like macOS.  Cover the ways GTK4 can
+   express backdrop (state on the headerbar, or on the toplevel window). */
+headerbar:backdrop windowcontrols > button.close > image,
+headerbar:backdrop windowcontrols > button.minimize > image,
+headerbar:backdrop windowcontrols > button.maximize > image,
+window:backdrop headerbar windowcontrols > button.close > image,
+window:backdrop headerbar windowcontrols > button.minimize > image,
+window:backdrop headerbar windowcontrols > button.maximize > image,
+window.backdrop headerbar windowcontrols > button.close > image,
+window.backdrop headerbar windowcontrols > button.minimize > image,
+window.backdrop headerbar windowcontrols > button.maximize > image {
     background-color: #4a4a4c;
 }

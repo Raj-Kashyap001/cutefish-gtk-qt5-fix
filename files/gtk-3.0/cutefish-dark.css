@@ -173,6 +173,9 @@ headerbar:backdrop button.titlebutton.close,
 headerbar:backdrop button.titlebutton.minimize,
 .titlebar:backdrop button.titlebutton.minimize,
 headerbar:backdrop button.titlebutton.maximize,
-.titlebar:backdrop button.titlebutton.maximize {
+.titlebar:backdrop button.titlebutton.maximize,
+window:backdrop headerbar button.titlebutton.close,
+window:backdrop headerbar button.titlebutton.minimize,
+window:backdrop headerbar button.titlebutton.maximize {
     background-color: #4a4a4c;
 }
