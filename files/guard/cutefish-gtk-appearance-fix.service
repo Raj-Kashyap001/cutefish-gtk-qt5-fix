@@ -1,5 +1,8 @@
 [Unit]
 Description=Keep GTK apps on Adwaita dark with MacTahoe-dark icons
+# A path-triggered oneshot fires several times per toggle (its own writes
+# re-trigger it); never let the start limit kill it for rapid toggles.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

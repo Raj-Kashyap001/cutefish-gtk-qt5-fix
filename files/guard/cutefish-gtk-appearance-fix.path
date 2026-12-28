@@ -1,5 +1,8 @@
 [Unit]
 Description=Watch Cutefish's GTK appearance settings
+# See the service unit: rapid light/dark toggles must not be able to
+# start-limit this watcher into a permanently failed state.
+StartLimitIntervalSec=0
 
 [Path]
 PathChanged=%h/.config/cutefish/services.conf
