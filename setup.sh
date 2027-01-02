@@ -9,6 +9,8 @@
 #   * Qt 5 apps: cutefish platform-theme shim (delegates to the GTK3 theme,
 #     live light/dark switching).
 #   * Dock Launchpad button: real macOS Launchpad icon (original backed up).
+#   * Wine apps: Cutefish title bars, light/dark following, MacTahoe
+#     folder/file icons inside Wine.
 #
 # Undo everything with ./setup.sh --restore
 # (or just the dock Launchpad icon with ./setup.sh --restore-launchpad).
@@ -78,6 +80,34 @@ if [ "$RESTORE_MODE" != none ]; then
               "$HOME/.local/bin/cutefish-gtk-appearance-fix"
         systemctl --user daemon-reload >/dev/null 2>&1 || true
         log "Appearance guard removed"
+
+        # Wine: theme state, custom theme, icons and DLL backups out;
+        # stock registry defaults back (best-effort).
+        rm -rf "$HOME/.local/share/wine-theme"
+        WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
+        WINEUSER="$(id -un)"
+        if command -v wine >/dev/null 2>&1 && [ -d "$WINEPREFIX/drive_c" ]; then
+            timeout 10 wineserver -k >/dev/null 2>&1 || true
+            sleep 1
+            for d in "$WINEPREFIX/drive_c/windows/system32" \
+                     "$WINEPREFIX/drive_c/windows/syswow64"; do
+                [ -f "$d/shell32.dll.bak-before-folder-icons" ] \
+                    && mv "$d/shell32.dll.bak-before-folder-icons" "$d/shell32.dll"
+            done
+            for d in /opt/wine-devel/lib/wine/x86_64-windows \
+                     /opt/wine-devel/lib/wine/i386-windows; do
+                [ -f "$d/shell32.dll.bak-before-folder-icons" ] \
+                    && $SUDO mv "$d/shell32.dll.bak-before-folder-icons" "$d/shell32.dll" || true
+            done
+            rm -rf "$WINEPREFIX/drive_c/windows/resources/themes/customblack" \
+                   "$WINEPREFIX/drive_c/users/$WINEUSER/icons"
+            TMPR="$(mktemp)"
+            sed "s/@USER@/$WINEUSER/g" "$FILES/wine/restore.reg" > "$TMPR"
+            WINEPREFIX="$WINEPREFIX" timeout 120 wine regedit /s "$TMPR" >/dev/null 2>&1 || true
+            timeout 10 wineserver -k >/dev/null 2>&1 || true
+            rm -f "$TMPR"
+            log "Wine setup removed (stock registry defaults restored)"
+        fi
 
         restore_launchpad
 
@@ -239,6 +269,70 @@ install -Dm644 "$FILES/guard/cutefish-gtk-appearance-fix.path" \
 systemctl --user daemon-reload
 systemctl --user enable --now cutefish-gtk-appearance-fix.path
 systemctl --user start cutefish-gtk-appearance-fix.service || true
+
+# --------------------------------------------------------------------------
+# 3b. Wine apps: Cutefish title bars (X11-first graphics; Wine's Wayland
+#     driver has no server-side decorations), light/dark following via
+#     the guard (files/wine/{dark,light}.reg), MacTahoe folder/file
+#     icons inside Wine (shell32.dll resources + per-type DefaultIcon
+#     associations) and a custom dark msstyles with light button text.
+#     Best-effort: skipped with a warning when Wine or the Python
+#     libraries are unavailable. Close Wine apps first (DLLs edited).
+# --------------------------------------------------------------------------
+if command -v wine >/dev/null 2>&1; then
+    log "Setting up Wine decorations, theme following and icons"
+    mkdir -p "$HOME/.local/share/wine-theme"
+    install -m644 "$FILES/wine/dark.reg" "$FILES/wine/light.reg" \
+        "$HOME/.local/share/wine-theme/"
+    rm -f "$HOME/.local/share/wine-theme/state"
+    WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
+    WINEUSER="$(id -un)"
+    if [ -d "$WINEPREFIX/drive_c" ]; then
+        mkdir -p "$WINEPREFIX/drive_c/users/$WINEUSER/icons"
+        cp "$FILES/wine/icons/"*.ico "$WINEPREFIX/drive_c/users/$WINEUSER/icons/" 2>/dev/null || true
+        TMPREG="$(mktemp)"
+        sed "s/@USER@/$WINEUSER/g" "$FILES/wine/base.reg" > "$TMPREG"
+        WINEPREFIX="$WINEPREFIX" timeout 120 wine regedit /s "$TMPREG" >/dev/null 2>&1 \
+            || warn "Wine base registry import failed (continuing)"
+        rm -f "$TMPREG"
+        if ! python3 -c 'import pefile, PIL, cairosvg' 2>/dev/null; then
+            if command -v apt-get >/dev/null; then
+                $SUDO apt-get install -y -qq python3-pefile python3-pil python3-cairosvg \
+                    || warn "Python library install failed; skipping Wine icon edits"
+            else
+                warn "python3-pefile/PIL/cairosvg not available; skipping Wine icon edits"
+            fi
+        fi
+        if python3 -c 'import pefile, PIL, cairosvg' 2>/dev/null; then
+            timeout 10 wineserver -k >/dev/null 2>&1 || true
+            sleep 1
+            for dll in "$WINEPREFIX/drive_c/windows/system32/shell32.dll" \
+                       "$WINEPREFIX/drive_c/windows/syswow64/shell32.dll"; do
+                [ -f "$dll" ] && python3 "$FILES/wine/edit_shell32_icons.py" "$dll" \
+                    || warn "no $dll in prefix; skipping its icon edit"
+            done
+            python3 "$FILES/wine/edit_msstyles.py" "$WINEPREFIX" \
+                || warn "custom msstyles build failed; dark Wine dialogs keep stock button colors"
+            for d in /opt/wine-devel/lib/wine/x86_64-windows \
+                     /opt/wine-devel/lib/wine/i386-windows; do
+                [ -f "$d/shell32.dll" ] || continue
+                $SUDO cp -n "$d/shell32.dll" "$d/shell32.dll.bak-before-folder-icons" 2>/dev/null || true
+                OPTTMP="$(mktemp -d)"
+                if cp "$d/shell32.dll" "$OPTTMP/shell32.dll" 2>/dev/null; then
+                    if python3 "$FILES/wine/edit_shell32_icons.py" "$OPTTMP/shell32.dll"; then
+                        $SUDO mv "$OPTTMP/shell32.dll" "$d/shell32.dll" 2>/dev/null \
+                            || warn "could not install edited $d/shell32.dll"
+                    fi
+                fi
+                rm -rf "$OPTTMP"
+            done
+        fi
+    else
+        warn "$WINEPREFIX/drive_c not found; run any Wine app once to create the prefix, then re-run setup for the Wine parts"
+    fi
+else
+    log "Wine not found; skipping Wine setup"
+fi
 
 # --------------------------------------------------------------------------
 # 4. GTK CSS overrides: Cutefish-matched palette + traffic-light buttons.

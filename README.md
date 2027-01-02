@@ -1,6 +1,6 @@
 # Cutefish GTK + Qt 5 theming fix
 
-Makes GTK apps and Qt 5 apps follow Cutefish’s light/dark mode, with
+Makes GTK, Qt 5 and Wine apps follow Cutefish’s light/dark mode, with
 MacTahoe icons for GTK/Qt apps and the Cutefish shell, with the
 light/dark variant following the mode (MacTahoe-light / MacTahoe-dark).
 
@@ -53,6 +53,17 @@ need to be reopened once to pick up the theme.
    `cutefish` key to Qt 5, delegates fonts/icons to the GTK3 theme
    (`qt5-gtk-platformtheme` package, installed by `setup.sh`), supplies
    the palette itself, and updates live on light/dark toggles.
+
+7. **Wine apps:** forces Wine's X11 driver first so Cutefish draws the
+   title bars (Wine's Wayland driver has no server-side decorations),
+   follows light/dark via the guard's Wine section (themed Black scheme
+   in dark mode from a custom `customblack.msstyles` built from the
+   stock Windows 10 theme, white dialog face in light mode), and uses
+   MacTahoe folder/file icons inside Wine (shell32.dll icons and
+   per-type `DefaultIcon` associations for C/Java/Python/Rust/TS).
+   Needs `wine` and `python3-pefile` (setup installs it via apt when
+   available); Wine apps must be closed while setup runs its DLL
+   edits, and reopened after a theme toggle.
 
 ## Optional demo
 

@@ -1,0 +1,76 @@
+Windows Registry Editor Version 5.00
+
+; Wine base setup (setup.sh substitutes @USER@ with your login name):
+; X11-first graphics so the compositor draws title bars, WM-managed
+; windows, and per-type MacTahoe icons (HKLM: Wine's HKCR view only
+; reliably sees HKLM classes for shell icon lookup).
+
+[HKEY_CURRENT_USER\Software\Wine\Drivers]
+"Graphics"="x11,wayland"
+
+[HKEY_CURRENT_USER\Software\Wine\X11 Driver]
+"Decorated"="Y"
+"Managed"="Y"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.c]
+@="mactahoe.cfile"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.c\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\c.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.cfile\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\c.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.cfile\shell\open\command]
+@="\"C:\\windows\\system32\\notepad.exe\" \"%1\""
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.java]
+@="mactahoe.javafile"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.java\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\java.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.javafile\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\java.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.javafile\shell\open\command]
+@="\"C:\\windows\\system32\\notepad.exe\" \"%1\""
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.py]
+@="mactahoe.pyfile"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.py\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\py.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.pyfile\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\py.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.pyfile\shell\open\command]
+@="\"C:\\windows\\system32\\notepad.exe\" \"%1\""
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.rs]
+@="mactahoe.rsfile"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.rs\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\rs.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.rsfile\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\rs.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.rsfile\shell\open\command]
+@="\"C:\\windows\\system32\\notepad.exe\" \"%1\""
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.ts]
+@="mactahoe.tsfile"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\.ts\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\ts.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.tsfile\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\ts.ico,0"
+
+[HKEY_LOCAL_MACHINE\Software\Classes\mactahoe.tsfile\shell\open\command]
+@="\"C:\\windows\\system32\\notepad.exe\" \"%1\""
+
+[HKEY_LOCAL_MACHINE\Software\Classes\*\DefaultIcon]
+@="C:\\users\\@USER@\\icons\\text.ico,0"
