@@ -84,3 +84,23 @@ for file in "$HOME/.config/gtk-3.0/settings.ini" "$HOME/.config/gtk-4.0/settings
         set_ini "$file" gtk-application-prefer-dark-theme false
     fi
 done
+
+# Wine apps follow the same mode. Dark uses the windows10 visual
+# theme with the Black color scheme (see wine-theme/dark.reg in the
+# user state dir); light uses NormalColor. The
+# marker keeps this script's re-triggers (twice per toggle) from
+# re-importing on the second run. Running Wine apps keep their mode
+# until restarted; new launches pick the new one up. (Folder/file
+# icons inside Wine apps come from icons baked into wine's
+# shell32.dll; MacTahoe's folder art is identical in its light and
+# dark variants, so it needs no switching here.)
+wine_state_dir="$HOME/.local/share/wine-theme"
+want_wine=light
+[ "$dark" = true ] && want_wine=dark
+cur_wine=$(cat "$wine_state_dir/state" 2>/dev/null || true)
+if [ "$cur_wine" != "$want_wine" ] && [ -r "$wine_state_dir/$want_wine.reg" ] && command -v wine >/dev/null 2>&1; then
+    if timeout 60 env WINEPREFIX="$HOME/.wine" wine regedit /s "$wine_state_dir/$want_wine.reg" >/dev/null 2>&1; then
+        mkdir -p "$wine_state_dir"
+        printf '%s\n' "$want_wine" > "$wine_state_dir/state"
+    fi
+fi
